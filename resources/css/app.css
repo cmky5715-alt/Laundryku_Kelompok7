@@ -1,0 +1,142 @@
+@import "tailwindcss";
+
+/* =====================================
+   WARNA DASAR LAUNDRY-APP
+===================================== */
+
+:root {
+    --laundry-primary: #2563eb;
+    --laundry-primary-dark: #1d4ed8;
+    --laundry-background: #f5f8ff;
+    --laundry-text: #1e293b;
+    --laundry-muted: #64748b;
+    --laundry-border: #e2e8f0;
+}
+
+/* =====================================
+   STYLE DASAR
+===================================== */
+
+body {
+    background: var(--laundry-background);
+    color: var(--laundry-text);
+    font-family: "Instrument Sans", sans-serif;
+}
+
+/* =====================================
+   KARTU
+===================================== */
+
+.laundry-card {
+    background: #ffffff;
+    border: 1px solid var(--laundry-border);
+    border-radius: 14px;
+    padding: 20px;
+    box-shadow: 0 2px 8px rgba(15, 23, 42, 0.03);
+}
+
+/* =====================================
+   INPUT
+===================================== */
+
+.laundry-label {
+    display: block;
+    margin-bottom: 7px;
+    font-size: 14px;
+    font-weight: 600;
+    color: #334155;
+}
+
+.laundry-input {
+    width: 100%;
+    border: 1px solid var(--laundry-border);
+    border-radius: 9px;
+    padding: 10px 13px;
+    font-size: 14px;
+    background: #ffffff;
+    outline: none;
+    transition: 0.2s;
+}
+
+.laundry-input:focus {
+    border-color: var(--laundry-primary);
+    box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.1);
+}
+
+/* =====================================
+   TOMBOL
+===================================== */
+
+.laundry-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    padding: 10px 16px;
+    border-radius: 9px;
+    background: var(--laundry-primary);
+    color: #ffffff;
+    font-size: 14px;
+    font-weight: 600;
+    transition: 0.2s;
+}
+
+.laundry-btn:hover {
+    background: var(--laundry-primary-dark);
+}
+
+.laundry-btn-light {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 10px 16px;
+    border: 1px solid var(--laundry-border);
+    border-radius: 9px;
+    background: #ffffff;
+    color: #334155;
+    font-size: 14px;
+    font-weight: 600;
+}
+
+.laundry-btn-light:hover {
+    background: #f8fafc;
+}
+
+/* =====================================
+   TABEL
+===================================== */
+
+.laundry-table {
+    width: 100%;
+    border-collapse: collapse;
+}
+
+.laundry-table th {
+    padding: 13px 15px;
+    background: #f8fafc;
+    color: #64748b;
+    font-size: 12px;
+    font-weight: 700;
+    text-align: left;
+    text-transform: uppercase;
+    border-bottom: 1px solid var(--laundry-border);
+}
+
+.laundry-table td {
+    padding: 14px 15px;
+    font-size: 14px;
+    border-bottom: 1px solid #f1f5f9;
+}
+
+/* =====================================
+   RESPONSIVE
+===================================== */
+
+* {
+    box-sizing: border-box;
+}
+
+button,
+a {
+    cursor: pointer;
+}

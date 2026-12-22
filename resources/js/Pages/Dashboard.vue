@@ -27,7 +27,6 @@ const statusClass = (status) => {
         selesai: "bg-green-50 text-green-700",
         siap_diantar: "bg-purple-50 text-purple-700",
         sudah_diantar: "bg-emerald-50 text-emerald-700",
-        sudah_diambil: "bg-emerald-50 text-emerald-700",
     };
 
     return classes[status] ?? "bg-slate-100 text-slate-600";
@@ -40,37 +39,14 @@ const statusClass = (status) => {
              DASHBOARD ADMIN
         ================================== -->
         <template v-if="role === 'admin'">
-            <!-- HEADER DASHBOARD ADMIN -->
-            <div
-                class="mb-6 flex flex-col justify-between gap-4 sm:flex-row sm:items-center"
-            >
-                <div>
-                    <h2 class="text-xl font-bold text-slate-800">
-                        Ringkasan Laundry
-                    </h2>
+            <div class="mb-6">
+                <h2 class="text-xl font-bold text-slate-800">
+                    Ringkasan Laundry
+                </h2>
 
-                    <p class="mt-1 text-sm text-slate-500">
-                        Pantau aktivitas pemesanan laundry secara keseluruhan.
-                    </p>
-                </div>
-
-                <!-- TOMBOL AKSI ADMIN -->
-                <div class="flex flex-wrap gap-2">
-                    <Link
-                        href="/admin/orders"
-                        class="inline-flex items-center justify-center rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-600 transition hover:bg-slate-50"
-                    >
-                        Kelola Pesanan
-                    </Link>
-
-                    <Link
-                        href="/admin/orders/create"
-                        class="inline-flex items-center justify-center gap-2 rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-blue-700"
-                    >
-                        <span class="text-lg leading-none">+</span>
-                        Tambah Pesanan
-                    </Link>
-                </div>
+                <p class="mt-1 text-sm text-slate-500">
+                    Pantau aktivitas pemesanan laundry secara keseluruhan.
+                </p>
             </div>
 
             <!-- KARTU STATISTIK -->
@@ -126,7 +102,6 @@ const statusClass = (status) => {
 
             <!-- GRAFIK DAN TOTAL LAYANAN -->
             <div class="mt-6 grid grid-cols-1 gap-5 xl:grid-cols-3">
-                <!-- GRAFIK PESANAN -->
                 <div class="laundry-card xl:col-span-2">
                     <div class="mb-5">
                         <h3 class="font-bold text-slate-800">
@@ -145,7 +120,6 @@ const statusClass = (status) => {
                     />
                 </div>
 
-                <!-- TOTAL LAYANAN -->
                 <div class="laundry-card">
                     <p class="text-sm text-slate-500">Total Layanan</p>
 
@@ -159,7 +133,7 @@ const statusClass = (status) => {
 
                     <Link
                         href="/services"
-                        class="mt-6 inline-flex rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-blue-700"
+                        class="mt-6 inline-flex rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-700"
                     >
                         Kelola Layanan
                     </Link>
@@ -247,7 +221,6 @@ const statusClass = (status) => {
              DASHBOARD CUSTOMER
         ================================== -->
         <template v-else>
-            <!-- HEADER CUSTOMER -->
             <div class="mb-6">
                 <h2 class="text-xl font-bold text-slate-800">
                     Dashboard Pelanggan
@@ -296,7 +269,7 @@ const statusClass = (status) => {
 
                 <Link
                     href="/pesanan/buat"
-                    class="mt-5 inline-flex rounded-lg bg-white px-5 py-3 text-sm font-bold text-blue-700 transition hover:bg-blue-50"
+                    class="mt-5 inline-flex rounded-lg bg-white px-5 py-3 text-sm font-bold text-blue-700 hover:bg-blue-50"
                 >
                     + Buat Pesanan
                 </Link>

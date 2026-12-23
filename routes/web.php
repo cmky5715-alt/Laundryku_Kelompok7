@@ -1,19 +1,24 @@
-
 <?php
 
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\LokasiUsahaController;
+use App\Http\Controllers\OngkirController;
 use App\Http\Controllers\OrderController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\ServiceController;
 use App\Http\Controllers\PaymentController;
 use Illuminate\Support\Facades\Route;
 
-// Halaman awal
+// =====================================
+// HALAMAN AWAL
+// =====================================
 Route::get('/', function () {
     return redirect()->route('dashboard');
 });
 
-// Semua halaman harus login
+// =====================================
+// SEMUA HALAMAN HARUS LOGIN
+// =====================================
 Route::middleware(['auth'])->group(function () {
 
     // =====================================
@@ -34,7 +39,6 @@ Route::middleware(['auth'])->group(function () {
     Route::delete('/profile', [ProfileController::class, 'destroy'])
         ->name('profile.destroy');
 
-
     // =====================================
     // KHUSUS ADMIN
     // =====================================
@@ -48,24 +52,41 @@ Route::middleware(['auth'])->group(function () {
         Route::get('/services/cek-nama', [ServiceController::class, 'cekNama'])
             ->name('services.cek-nama');
 
-        // CRUD LAYANAN (HANYA SATU KALI)
+        // CRUD LAYANAN
         Route::resource('services', ServiceController::class);
 
-
         // =====================================
-        // MANAJEMEN PESANAN ADMIN
+        // MANAJEMEN ADMIN
         // =====================================
         Route::prefix('admin')->name('admin.')->group(function () {
+
+            // =====================================
+            // LOKASI USAHA
+            // =====================================
+            Route::get('/lokasi', [LokasiUsahaController::class, 'edit'])
+                ->name('lokasi.edit');
+
+            Route::put('/lokasi', [LokasiUsahaController::class, 'update'])
+                ->name('lokasi.update');
+
+            // =====================================
+            // MANAJEMEN PESANAN
+            // =====================================
 
             // Daftar pesanan
             Route::get('/orders', [OrderController::class, 'adminIndex'])
                 ->name('orders.index');
 
-            // Halaman tambah pesanan oleh admin
+            // Halaman tambah pesanan
             Route::get('/orders/create', [OrderController::class, 'adminCreate'])
                 ->name('orders.create');
 
-            // Proses menyimpan pesanan dari admin
+            // Pratinjau ongkir pesanan admin
+            Route::post('/orders/ongkir', OngkirController::class)
+                ->middleware('throttle:30,1')
+                ->name('orders.ongkir');
+
+            // Menyimpan pesanan dari admin
             Route::post('/orders', [OrderController::class, 'adminStore'])
                 ->name('orders.store');
 
@@ -81,43 +102,68 @@ Route::middleware(['auth'])->group(function () {
             Route::put('/orders/{order}/status', [OrderController::class, 'updateStatus'])
                 ->name('orders.status');
 
-            // Pembayaran
+            // =====================================
+            // PEMBAYARAN ADMIN
+            // =====================================
+
+            // Tandai pembayaran lunas
             Route::patch('/payments/{payment}/lunas', [PaymentController::class, 'tandaiLunas'])
                 ->name('payments.lunas');
 
+            // Tolak pembayaran
             Route::patch('/payments/{payment}/tolak', [PaymentController::class, 'tolak'])
                 ->name('payments.tolak');
 
+            // Pembayaran tunai
             Route::patch('/payments/{payment}/tunai', [PaymentController::class, 'pembayaranTunai'])
                 ->name('payments.tunai');
 
+            // =====================================
+            // LAPORAN PENDAPATAN WHATSAPP
+            // =====================================
+            Route::post('/laporan/kirim-whatsapp', [
+                DashboardController::class,
+                'sendDailyReport',
+            ])->name('reports.send-whatsapp');
+
         });
-
     });
-
 
     // =====================================
     // KHUSUS CUSTOMER
     // =====================================
     Route::middleware(['role:customer'])->group(function () {
 
+        // Daftar pesanan customer
         Route::get('/pesanan', [OrderController::class, 'customerIndex'])
             ->name('orders.index');
 
+        // Halaman buat pesanan
         Route::get('/pesanan/buat', [OrderController::class, 'create'])
             ->name('orders.create');
 
+        // Pratinjau ongkir customer
+        Route::post('/pesanan/ongkir', OngkirController::class)
+            ->middleware('throttle:30,1')
+            ->name('orders.ongkir');
+
+        // Menyimpan pesanan customer
         Route::post('/pesanan', [OrderController::class, 'store'])
             ->name('orders.store');
 
+        // Detail pesanan customer
         Route::get('/pesanan/{order}', [OrderController::class, 'customerShow'])
             ->name('orders.show');
 
+        // Upload bukti pembayaran
         Route::post('/pembayaran/{payment}/bukti', [PaymentController::class, 'uploadBukti'])
             ->name('payments.bukti');
+
     });
 
 });
 
-// Autentikasi Laravel Breeze
+// =====================================
+// AUTENTIKASI LARAVEL BREEZE
+// =====================================
 require __DIR__.'/auth.php';

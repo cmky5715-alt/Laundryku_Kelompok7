@@ -1,3 +1,4 @@
+
 <?php
 
 return [
@@ -7,10 +8,8 @@ return [
     | Third Party Services
     |--------------------------------------------------------------------------
     |
-    | This file is for storing the credentials for third party services such
-    | as Resend, Postmark, AWS, and more. This file provides the de facto
-    | location for this type of information, allowing packages to have
-    | a conventional file to locate the various service credentials.
+    | Konfigurasi layanan pihak ketiga seperti Resend, Postmark,
+    | AWS, Geoapify, dan Fonnte.
     |
     */
 
@@ -33,6 +32,14 @@ return [
             'bot_user_oauth_token' => env('SLACK_BOT_USER_OAUTH_TOKEN'),
             'channel' => env('SLACK_BOT_USER_DEFAULT_CHANNEL'),
         ],
+    ],
+
+    'geoapify' => [
+        'browser_key' => env('GEOAPIFY_BROWSER_KEY'),
+        'server_key' => env('GEOAPIFY_SERVER_KEY'),
+        'travel_mode' => env('GEOAPIFY_ROUTE_MODE', 'drive'),
+        'tarif_per_km' => env('ONGKIR_PER_KM', 3000),
+        'maks_km' => env('ONGKIR_MAKS_KM', 30),
     ],
 
     'fonnte' => [

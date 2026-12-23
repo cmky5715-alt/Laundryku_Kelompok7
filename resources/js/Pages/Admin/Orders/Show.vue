@@ -1,6 +1,7 @@
 <script setup>
 import { computed } from "vue";
 import { Head, Link, useForm, router } from "@inertiajs/vue3";
+import RincianOngkir from "@/Components/RincianOngkir.vue";
 import AppLayout from "@/Layouts/AppLayout.vue";
 import { rupiah, tanggalWaktu } from "@/format";
 
@@ -85,7 +86,7 @@ const estimasiTotal = computed(() => {
         return 0;
     }
 
-    return Math.round(berat * harga);
+    return Math.round(berat * harga) + Number(props.order.total_ongkir ?? 0);
 });
 
 const payment = computed(() => props.order.payment ?? null);
@@ -282,6 +283,8 @@ function paymentStatusClass(status) {
                     </div>
                 </div>
 
+                <RincianOngkir :order="order" />
+
                 <!-- INFORMASI PENGANTARAN -->
                 <div class="laundry-card">
                     <h2 class="mb-4 font-semibold text-gray-800">
@@ -409,6 +412,9 @@ function paymentStatusClass(status) {
                             <p class="mt-1 text-xs text-blue-600">
                                 {{ formBerat.berat_kg || 0 }} kg ×
                                 {{ rupiah(order.harga_per_kg) }}/kg
+                                <span v-if="order.total_ongkir > 0">
+                                    + ongkir {{ rupiah(order.total_ongkir) }}
+                                </span>
                             </p>
                         </div>
 
@@ -722,6 +728,16 @@ function paymentStatusClass(status) {
                             <span class="text-gray-500">Harga / Kg</span>
                             <span class="font-medium">
                                 {{ rupiah(order.harga_per_kg) }}
+                            </span>
+                        </div>
+
+                        <div
+                            v-if="order.total_ongkir > 0"
+                            class="flex justify-between gap-3"
+                        >
+                            <span class="text-gray-500">Ongkos Kirim</span>
+                            <span class="font-medium text-gray-800">
+                                {{ rupiah(order.total_ongkir) }}
                             </span>
                         </div>
 

@@ -33,6 +33,11 @@ const menu = computed(() => {
                 icon: "▤",
             },
             {
+                label: "Lokasi Usaha",
+                href: "/admin/lokasi",
+                icon: "⌖",
+            },
+            {
                 label: "Semua Pesanan",
                 href: "/admin/orders",
                 icon: "▣",

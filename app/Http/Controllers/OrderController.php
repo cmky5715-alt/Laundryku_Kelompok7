@@ -2,10 +2,12 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\LokasiUsaha;
 use App\Models\Order;
 use App\Models\OrderStatusHistory;
 use App\Models\Service;
 use App\Services\FonnteService;
+use App\Services\OngkirService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -35,6 +37,8 @@ class OrderController extends Controller
     public function create()
     {
         return inertia('Orders/Create', [
+            'lokasiUsaha' => LokasiUsaha::first(),
+            'mapsKey' => config('services.geoapify.browser_key'),
             'services' => Service::where('is_active', true)
                 ->orderBy('nama_layanan')
                 ->get(),
@@ -42,7 +46,7 @@ class OrderController extends Controller
     }
 
     // Menyimpan pesanan pelanggan.
-    public function store(Request $request)
+    public function store(Request $request, OngkirService $ongkirService)
     {
         $data = $request->validate([
             'service_id' => [
@@ -50,6 +54,10 @@ class OrderController extends Controller
                 'integer',
                 'exists:services,id',
             ],
+            'jemput_latitude' => ['nullable', 'required_with:jemput_longitude', 'numeric', 'between:-90,90'],
+            'jemput_longitude' => ['nullable', 'required_with:jemput_latitude', 'numeric', 'between:-180,180'],
+            'antar_latitude' => ['nullable', 'required_with:antar_longitude', 'numeric', 'between:-90,90'],
+            'antar_longitude' => ['nullable', 'required_with:antar_latitude', 'numeric', 'between:-180,180'],
             'alamat_jemput' => [
                 'nullable',
                 'string',
@@ -71,12 +79,14 @@ class OrderController extends Controller
                 Rule::in(['antar', 'ambil_sendiri']),
             ],
             'alamat_pengantaran' => [
-                'required_if:metode_pengantaran,antar',
                 'nullable',
                 'string',
                 'max:2000',
             ],
         ], [
+            'alamat_jemput.required_with' => 'Alamat penjemputan wajib diisi.',
+            'jemput_latitude.required_with' => 'Pilih titik penjemputan pada peta.',
+            'antar_latitude.required_if' => 'Pilih titik pengantaran pada peta.',
             'service_id.required' => 'Silakan pilih layanan laundry.',
             'service_id.integer' => 'Layanan yang dipilih tidak valid.',
             'service_id.exists' => 'Layanan laundry tidak ditemukan.',
@@ -93,7 +103,10 @@ class OrderController extends Controller
             'alamat_pengantaran.max' => 'Alamat pengantaran maksimal 2000 karakter.',
         ]);
 
-        DB::transaction(function () use ($data) {
+        // Dihitung ulang di server; angka biaya dari browser tidak pernah dipakai.
+        $ongkir = $ongkirService->hitung($data);
+
+        DB::transaction(function () use ($data, $ongkir) {
             $service = Service::where('is_active', true)
                 ->lockForUpdate()
                 ->find($data['service_id']);
@@ -112,6 +125,11 @@ class OrderController extends Controller
             $metodePengantaran = $data['metode_pengantaran'];
 
             $order = Order::create([
+                ...$ongkir,
+                'jemput_latitude' => $data['jemput_latitude'] ?? null,
+                'jemput_longitude' => $data['jemput_longitude'] ?? null,
+                'antar_latitude' => $metodePengantaran === 'antar' ? ($data['antar_latitude'] ?? null) : null,
+                'antar_longitude' => $metodePengantaran === 'antar' ? ($data['antar_longitude'] ?? null) : null,
                 // Pesanan tetap terhubung dengan akun pelanggan.
                 'user_id' => auth()->id(),
 
@@ -125,7 +143,7 @@ class OrderController extends Controller
                 'no_whatsapp' => $data['no_whatsapp'],
                 'metode_pengantaran' => $metodePengantaran,
                 'alamat_pengantaran' => $metodePengantaran === 'antar'
-                    ? $data['alamat_pengantaran']
+                    ? ($data['alamat_pengantaran'] ?? null)
                     : null,
                 'berat_kg' => null,
                 'harga_per_kg' => $service->harga_per_kg,
@@ -171,6 +189,8 @@ class OrderController extends Controller
     public function adminCreate()
     {
         return inertia('Admin/Orders/Create', [
+            'lokasiUsaha' => LokasiUsaha::first(),
+            'mapsKey' => config('services.geoapify.browser_key'),
             'services' => Service::where('is_active', true)
                 ->orderBy('nama_layanan')
                 ->get(),
@@ -178,7 +198,7 @@ class OrderController extends Controller
     }
 
     // Menyimpan pesanan admin atas nama pelanggan.
-    public function adminStore(Request $request)
+    public function adminStore(Request $request, OngkirService $ongkirService)
     {
         $data = $request->validate([
             'nama_pelanggan' => [
@@ -191,6 +211,10 @@ class OrderController extends Controller
                 'integer',
                 'exists:services,id',
             ],
+            'jemput_latitude' => ['nullable', 'required_with:jemput_longitude', 'numeric', 'between:-90,90'],
+            'jemput_longitude' => ['nullable', 'required_with:jemput_latitude', 'numeric', 'between:-180,180'],
+            'antar_latitude' => ['nullable', 'required_with:antar_longitude', 'numeric', 'between:-90,90'],
+            'antar_longitude' => ['nullable', 'required_with:antar_latitude', 'numeric', 'between:-180,180'],
             'alamat_jemput' => [
                 'nullable',
                 'string',
@@ -212,12 +236,12 @@ class OrderController extends Controller
                 Rule::in(['antar', 'ambil_sendiri']),
             ],
             'alamat_pengantaran' => [
-                'required_if:metode_pengantaran,antar',
                 'nullable',
                 'string',
                 'max:2000',
             ],
         ], [
+            'antar_latitude.required_if' => 'Pilih titik pengantaran pada peta.',
             'nama_pelanggan.required' => 'Nama pelanggan wajib diisi.',
             'nama_pelanggan.string' => 'Nama pelanggan harus berupa teks.',
             'nama_pelanggan.max' => 'Nama pelanggan maksimal 255 karakter.',
@@ -237,7 +261,9 @@ class OrderController extends Controller
             'alamat_pengantaran.max' => 'Alamat pengantaran maksimal 2000 karakter.',
         ]);
 
-        $orderId = DB::transaction(function () use ($data) {
+        $ongkir = $ongkirService->hitung($data);
+
+        $orderId = DB::transaction(function () use ($data, $ongkir) {
             // Pastikan layanan masih tersedia.
             $service = Service::where('is_active', true)
                 ->lockForUpdate()
@@ -258,6 +284,11 @@ class OrderController extends Controller
             $metodePengantaran = $data['metode_pengantaran'];
 
             $order = Order::create([
+                ...$ongkir,
+                'jemput_latitude' => $data['jemput_latitude'] ?? null,
+                'jemput_longitude' => $data['jemput_longitude'] ?? null,
+                'antar_latitude' => $metodePengantaran === 'antar' ? ($data['antar_latitude'] ?? null) : null,
+                'antar_longitude' => $metodePengantaran === 'antar' ? ($data['antar_longitude'] ?? null) : null,
                 // Admin membuat pesanan untuk pelanggan tanpa akun.
                 'user_id' => null,
 
@@ -271,7 +302,7 @@ class OrderController extends Controller
                 'no_whatsapp' => $data['no_whatsapp'],
                 'metode_pengantaran' => $metodePengantaran,
                 'alamat_pengantaran' => $metodePengantaran === 'antar'
-                    ? $data['alamat_pengantaran']
+                    ? ($data['alamat_pengantaran'] ?? null)
                     : null,
                 'berat_kg' => null,
                 'harga_per_kg' => $service->harga_per_kg,
@@ -400,7 +431,7 @@ class OrderController extends Controller
 
             $total = (int) round(
                 $berat * $lockedOrder->harga_per_kg
-            );
+            ) + (int) $lockedOrder->total_ongkir; // biaya cuci + ongkir
 
             $statusBaru = 'sedang_diproses';
 

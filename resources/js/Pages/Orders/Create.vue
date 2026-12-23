@@ -1,5 +1,7 @@
 <script setup>
-import { computed } from "vue";
+import { computed, ref, watch } from "vue";
+import axios from "axios";
+import LokasiPicker from "@/Components/LokasiPicker.vue";
 import { Head, Link, useForm } from "@inertiajs/vue3";
 import AppLayout from "@/Layouts/AppLayout.vue";
 import { rupiah } from "@/format";
@@ -9,6 +11,8 @@ const props = defineProps({
         type: Array,
         default: () => [],
     },
+    lokasiUsaha: { type: Object, default: null },
+    mapsKey: String,
 });
 
 const form = useForm({
@@ -18,35 +22,114 @@ const form = useForm({
     no_whatsapp: "",
     metode_pengantaran: "antar",
     alamat_pengantaran: "",
+    jemput_latitude: null,
+    jemput_longitude: null,
+    antar_latitude: null,
+    antar_longitude: null,
 });
 
-// Waktu minimal adalah satu jam dari sekarang.
+const dijemput = ref(true);
+const samaDenganJemput = ref(false);
+
+// Tanpa penjemputan: kosongkan datanya agar tidak ada ongkir jemput.
+watch(dijemput, (ya) => {
+    if (ya) return;
+    samaDenganJemput.value = false;
+    form.alamat_jemput = "";
+    form.jadwal_jemput = "";
+    form.jemput_latitude = null;
+    form.jemput_longitude = null;
+});
+
+const tanpaOngkir = computed(
+    () => !dijemput.value && form.metode_pengantaran === "ambil_sendiri",
+);
+
+const ongkir = ref(null);
+const menghitung = ref(false);
+const galatOngkir = ref("");
+let permintaan = 0;
+let jeda;
+
+watch(
+    () => [
+        samaDenganJemput.value,
+        form.alamat_jemput,
+        form.jemput_latitude,
+        form.jemput_longitude,
+    ],
+    () => {
+        if (!samaDenganJemput.value) return;
+        form.alamat_pengantaran = form.alamat_jemput;
+        form.antar_latitude = form.jemput_latitude;
+        form.antar_longitude = form.jemput_longitude;
+    },
+);
+
+watch(
+    () =>
+        [
+            form.metode_pengantaran,
+            form.jemput_latitude,
+            form.jemput_longitude,
+            form.antar_latitude,
+            form.antar_longitude,
+        ].join("|"),
+    () => {
+        clearTimeout(jeda);
+        const nomor = ++permintaan;
+        ongkir.value = null;
+        galatOngkir.value = "";
+        menghitung.value = false;
+
+        const antar = form.metode_pengantaran === "antar";
+
+        if (
+            form.jemput_latitude === null &&
+            (!antar || form.antar_latitude === null)
+        ) {
+            return;
+        }
+
+        menghitung.value = true;
+
+        jeda = setTimeout(async () => {
+            try {
+                const { data } = await axios.post(
+                    "/pesanan/ongkir",
+                    form.data(),
+                );
+
+                if (nomor === permintaan) ongkir.value = data;
+            } catch (e) {
+                if (nomor === permintaan) {
+                    galatOngkir.value =
+                        Object.values(e.response?.data?.errors ?? {})[0]?.[0] ??
+                        "Ongkir gagal dihitung.";
+                }
+            } finally {
+                if (nomor === permintaan) menghitung.value = false;
+            }
+        }, 500);
+    },
+);
+
 const waktuMinimal = computed(() => {
-    const waktu = new Date(Date.now() + 60 * 60 * 1000);
-    waktu.setMinutes(waktu.getMinutes() - waktu.getTimezoneOffset());
-    return waktu.toISOString().slice(0, 16);
+    const waktu = new Date();
+    waktu.setHours(waktu.getHours() + 1);
+
+    const lokal = new Date(waktu.getTime() - waktu.getTimezoneOffset() * 60000);
+
+    return lokal.toISOString().slice(0, 16);
 });
 
-const layananDipilih = computed(() => {
-    return props.services.find(
-        (service) => String(service.id) === String(form.service_id),
-    );
-});
+const layananDipilih = computed(() =>
+    props.services.find((service) => service.id == form.service_id),
+);
 
 function submit() {
     form.post("/pesanan", {
         preserveScroll: true,
-        onSuccess: () => {
-            form.reset(
-                "service_id",
-                "alamat_jemput",
-                "jadwal_jemput",
-                "no_whatsapp",
-                "alamat_pengantaran",
-            );
-
-            form.metode_pengantaran = "antar";
-        },
     });
 }
 </script>
@@ -55,329 +138,437 @@ function submit() {
     <Head title="Buat Pesanan" />
 
     <AppLayout title="Buat Pesanan">
-        <div class="mb-6">
-            <h1 class="text-2xl font-bold text-gray-800">
-                Buat Pesanan Laundry
-            </h1>
+        <div class="mx-auto max-w-5xl space-y-6">
+            <!-- HEADER -->
+            <div
+                class="flex flex-col justify-between gap-3 sm:flex-row sm:items-center"
+            >
+                <div>
+                    <h1 class="text-2xl font-bold text-gray-800">
+                        Buat Pesanan Laundry
+                    </h1>
 
-            <p class="mt-1 text-sm text-gray-500">
-                Pilih layanan dan isi informasi penjemputan serta pengantaran
-                pakaian.
-            </p>
-        </div>
+                    <p class="mt-1 text-sm text-gray-500">
+                        Pilih layanan dan atur penjemputan serta pengantaran
+                        pakaian.
+                    </p>
+                </div>
 
-        <div class="max-w-3xl space-y-5">
-            <!-- PILIH LAYANAN -->
-            <div class="laundry-card">
-                <h2 class="mb-4 font-semibold text-gray-800">
-                    1. Pilih Layanan Laundry
-                </h2>
+                <Link
+                    href="/pesanan"
+                    class="inline-flex items-center justify-center rounded-lg border border-gray-300 px-4 py-2 text-sm font-semibold text-gray-600 transition hover:bg-gray-100"
+                >
+                    Kembali
+                </Link>
+            </div>
 
-                <div v-if="services.length" class="space-y-3">
-                    <label
-                        v-for="service in services"
-                        :key="service.id"
-                        class="flex cursor-pointer items-start gap-3 rounded-xl border p-4 transition"
-                        :class="
-                            String(form.service_id) === String(service.id)
-                                ? 'border-blue-500 bg-blue-50'
-                                : 'border-gray-200 hover:border-blue-300'
-                        "
-                    >
-                        <input
-                            v-model="form.service_id"
-                            type="radio"
-                            :value="String(service.id)"
-                            class="mt-1 text-blue-600"
-                        />
+            <form @submit.prevent="submit">
+                <!-- SATU KOTAK UTAMA -->
+                <div
+                    class="rounded-xl border border-gray-200 bg-white p-5 shadow-sm sm:p-6"
+                >
+                    <!-- 1. PILIH LAYANAN -->
+                    <section class="border-b border-gray-100 pb-6">
+                        <div class="mb-5">
+                            <h2 class="text-lg font-bold text-gray-800">
+                                1. Pilih Layanan
+                            </h2>
 
-                        <div class="min-w-0 flex-1">
-                            <div
-                                class="flex flex-wrap items-center justify-between gap-2"
+                            <p class="mt-1 text-sm text-gray-500">
+                                Pilih jenis layanan laundry yang diinginkan.
+                            </p>
+                        </div>
+
+                        <div
+                            v-if="services.length > 0"
+                            class="grid gap-4 sm:grid-cols-2"
+                        >
+                            <label
+                                v-for="service in services"
+                                :key="service.id"
+                                class="cursor-pointer rounded-xl border p-4 transition"
+                                :class="
+                                    form.service_id == service.id
+                                        ? 'border-blue-500 bg-blue-50 ring-2 ring-blue-100'
+                                        : 'border-gray-200 hover:border-blue-300'
+                                "
                             >
-                                <span class="font-semibold text-gray-800">
-                                    {{ service.nama_layanan }}
-                                </span>
+                                <input
+                                    v-model="form.service_id"
+                                    type="radio"
+                                    :value="service.id"
+                                    class="sr-only"
+                                />
 
-                                <span class="font-bold text-blue-600">
-                                    {{ rupiah(service.harga_per_kg) }}/kg
+                                <div
+                                    class="flex items-start justify-between gap-3"
+                                >
+                                    <div>
+                                        <h3 class="font-bold text-gray-800">
+                                            {{ service.nama_layanan }}
+                                        </h3>
+
+                                        <p
+                                            class="mt-2 text-sm font-semibold text-blue-600"
+                                        >
+                                            {{
+                                                rupiah(service.harga_per_kg)
+                                            }}/kg
+                                        </p>
+                                    </div>
+
+                                    <span
+                                        v-if="form.service_id == service.id"
+                                        class="rounded-full bg-blue-600 px-2 py-1 text-xs font-semibold text-white"
+                                    >
+                                        Dipilih
+                                    </span>
+                                </div>
+                            </label>
+                        </div>
+
+                        <div
+                            v-else
+                            class="rounded-lg bg-yellow-50 p-4 text-sm text-yellow-700"
+                        >
+                            Belum ada layanan laundry yang aktif.
+                        </div>
+
+                        <p
+                            v-if="form.errors.service_id"
+                            class="mt-3 text-sm text-red-600"
+                        >
+                            {{ form.errors.service_id }}
+                        </p>
+                    </section>
+
+                    <!-- 2. INFORMASI PENJEMPUTAN -->
+                    <section class="border-b border-gray-100 py-6">
+                        <div class="mb-5">
+                            <h2 class="text-lg font-bold text-gray-800">
+                                2. Informasi Penjemputan
+                            </h2>
+
+                            <p class="mt-1 text-sm text-gray-500">
+                                Pilih cara pakaian sampai ke laundry.
+                            </p>
+                        </div>
+
+                        <div class="space-y-4">
+                            <div>
+                                <label
+                                    class="mb-2 block text-sm font-semibold text-gray-700"
+                                >
+                                    Nomor WhatsApp
+                                </label>
+
+                                <input
+                                    v-model="form.no_whatsapp"
+                                    type="text"
+                                    placeholder="Contoh: 081234567890"
+                                    class="w-full rounded-lg border border-gray-300 px-4 py-3 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-100"
+                                />
+
+                                <p
+                                    v-if="form.errors.no_whatsapp"
+                                    class="mt-1 text-sm text-red-600"
+                                >
+                                    {{ form.errors.no_whatsapp }}
+                                </p>
+                            </div>
+
+                            <div v-if="dijemput" class="space-y-4">
+                                <div>
+                                    <LokasiPicker
+                                        v-model:alamat="form.alamat_jemput"
+                                        v-model:lat="form.jemput_latitude"
+                                        v-model:lng="form.jemput_longitude"
+                                        :maps-key="mapsKey"
+                                        :usaha="lokasiUsaha"
+                                        label="Alamat Penjemputan"
+                                    />
+
+                                    <p
+                                        v-if="form.errors.jemput_latitude"
+                                        class="mt-1 text-sm text-red-600"
+                                    >
+                                        {{ form.errors.jemput_latitude }}
+                                    </p>
+
+                                    <p
+                                        v-if="form.errors.alamat_jemput"
+                                        class="mt-1 text-sm text-red-600"
+                                    >
+                                        {{ form.errors.alamat_jemput }}
+                                    </p>
+                                </div>
+
+                                <div>
+                                    <label
+                                        class="mb-2 block text-sm font-semibold text-gray-700"
+                                    >
+                                        Jadwal Penjemputan
+                                    </label>
+
+                                    <input
+                                        v-model="form.jadwal_jemput"
+                                        type="datetime-local"
+                                        :min="waktuMinimal"
+                                        class="w-full rounded-lg border border-gray-300 px-4 py-3 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-100"
+                                    />
+
+                                    <p
+                                        v-if="form.errors.jadwal_jemput"
+                                        class="mt-1 text-sm text-red-600"
+                                    >
+                                        {{ form.errors.jadwal_jemput }}
+                                    </p>
+                                </div>
+                            </div>
+                        </div>
+                    </section>
+
+                    <!-- 3. METODE PENGANTARAN -->
+                    <section class="border-b border-gray-100 py-6">
+                        <div class="mb-5">
+                            <h2 class="text-lg font-bold text-gray-800">
+                                3. Metode Pengantaran
+                            </h2>
+
+                            <p class="mt-1 text-sm text-gray-500">
+                                Tentukan bagaimana pakaian akan diterima
+                                pelanggan.
+                            </p>
+                        </div>
+
+                        <div class="grid gap-4 sm:grid-cols-2">
+                            <label
+                                class="cursor-pointer rounded-xl border p-4 transition"
+                                :class="
+                                    form.metode_pengantaran === 'antar'
+                                        ? 'border-blue-500 bg-blue-50 ring-2 ring-blue-100'
+                                        : 'border-gray-200 hover:border-blue-300'
+                                "
+                            >
+                                <input
+                                    v-model="form.metode_pengantaran"
+                                    type="radio"
+                                    value="antar"
+                                    class="sr-only"
+                                />
+
+                                <h3 class="font-bold text-gray-800">
+                                    Diantar ke Alamat
+                                </h3>
+
+                                <p class="mt-1 text-sm text-gray-500">
+                                    Pesanan diantarkan ke alamat pelanggan.
+                                </p>
+                            </label>
+
+                            <label
+                                class="cursor-pointer rounded-xl border p-4 transition"
+                                :class="
+                                    form.metode_pengantaran === 'ambil_sendiri'
+                                        ? 'border-blue-500 bg-blue-50 ring-2 ring-blue-100'
+                                        : 'border-gray-200 hover:border-blue-300'
+                                "
+                            >
+                                <input
+                                    v-model="form.metode_pengantaran"
+                                    type="radio"
+                                    value="ambil_sendiri"
+                                    class="sr-only"
+                                />
+
+                                <h3 class="font-bold text-gray-800">
+                                    Ambil Sendiri
+                                </h3>
+
+                                <p class="mt-1 text-sm text-gray-500">
+                                    Pelanggan mengambil pakaian langsung di
+                                    laundry.
+                                </p>
+                            </label>
+                        </div>
+
+                        <p
+                            v-if="form.errors.metode_pengantaran"
+                            class="mt-2 text-sm text-red-600"
+                        >
+                            {{ form.errors.metode_pengantaran }}
+                        </p>
+
+                        <div
+                            v-if="form.metode_pengantaran === 'antar'"
+                            class="mt-5"
+                        >
+                            <label
+                                v-if="dijemput"
+                                class="mb-3 flex items-center gap-2 text-sm text-gray-700"
+                            >
+                                <input
+                                    v-model="samaDenganJemput"
+                                    type="checkbox"
+                                    class="rounded text-blue-600"
+                                />
+                                Sama dengan alamat penjemputan
+                            </label>
+
+                            <LokasiPicker
+                                v-if="!samaDenganJemput"
+                                v-model:alamat="form.alamat_pengantaran"
+                                v-model:lat="form.antar_latitude"
+                                v-model:lng="form.antar_longitude"
+                                :maps-key="mapsKey"
+                                :usaha="lokasiUsaha"
+                                huruf="A"
+                                warna="#16a34a"
+                                label="Alamat Pengantaran"
+                            />
+
+                            <p
+                                v-if="form.errors.antar_latitude"
+                                class="mt-1 text-sm text-red-600"
+                            >
+                                {{ form.errors.antar_latitude }}
+                            </p>
+
+                            <p
+                                v-if="form.errors.alamat_pengantaran"
+                                class="mt-1 text-sm text-red-600"
+                            >
+                                {{ form.errors.alamat_pengantaran }}
+                            </p>
+                        </div>
+                    </section>
+
+                    <!-- RINGKASAN PESANAN -->
+                    <section
+                        v-if="layananDipilih"
+                        class="border-b border-gray-100 py-6"
+                    >
+                        <h3 class="font-bold text-gray-800">
+                            Ringkasan Pesanan
+                        </h3>
+
+                        <div class="mt-3 space-y-2 text-sm">
+                            <div class="flex justify-between gap-3">
+                                <span class="text-gray-600">Layanan</span>
+                                <span class="font-semibold text-gray-800">
+                                    {{ layananDipilih.nama_layanan }}
                                 </span>
                             </div>
 
-                            <p class="mt-1 text-sm text-gray-500">
-                                {{ service.deskripsi || "Layanan laundry." }}
-                            </p>
+                            <div class="flex justify-between gap-3">
+                                <span class="text-gray-600">Harga per kg</span>
+                                <span class="font-semibold text-blue-700">
+                                    {{ rupiah(layananDipilih.harga_per_kg) }}
+                                </span>
+                            </div>
                         </div>
-                    </label>
-                </div>
+                    </section>
 
-                <p v-else class="text-sm text-gray-500">
-                    Belum ada layanan aktif. Silakan hubungi admin.
-                </p>
-
-                <p
-                    v-if="form.errors.service_id"
-                    class="mt-2 text-sm text-red-600"
-                >
-                    {{ form.errors.service_id }}
-                </p>
-            </div>
-
-            <!-- RINGKASAN LAYANAN -->
-            <div v-if="layananDipilih" class="laundry-card">
-                <h2 class="mb-3 font-semibold text-gray-800">
-                    Ringkasan Layanan
-                </h2>
-
-                <div class="flex items-center justify-between gap-3">
-                    <span class="text-sm text-gray-600">
-                        {{ layananDipilih.nama_layanan }}
-                    </span>
-
-                    <span class="font-bold text-blue-600">
-                        {{ rupiah(layananDipilih.harga_per_kg) }}/kg
-                    </span>
-                </div>
-
-                <p class="mt-3 text-xs leading-5 text-gray-500">
-                    Total pembayaran akan dihitung setelah admin menimbang
-                    pakaian. Anda tidak perlu memasukkan berat pakaian sekarang.
-                </p>
-            </div>
-
-            <!-- INFORMASI PENJEMPUTAN -->
-            <div class="laundry-card space-y-5">
-                <h2 class="font-semibold text-gray-800">
-                    2. Informasi Penjemputan
-                </h2>
-
-                <div>
-                    <label for="alamat" class="laundry-label">
-                        Alamat Penjemputan
-                        <span class="text-xs font-normal text-gray-400">
-                            (Opsional)
-                        </span>
-                    </label>
-
-                    <textarea
-                        id="alamat"
-                        v-model="form.alamat_jemput"
-                        rows="4"
-                        maxlength="2000"
-                        class="laundry-input"
-                        placeholder="Masukkan alamat penjemputan pakaian jika diperlukan..."
-                    ></textarea>
-
-                    <p class="mt-1 text-xs text-gray-500">
-                        Anda boleh mengosongkan alamat dan menginformasikannya
-                        kepada admin nanti.
-                    </p>
-
-                    <p
-                        v-if="form.errors.alamat_jemput"
-                        class="mt-1 text-sm text-red-600"
+                    <!-- ONGKOS KIRIM -->
+                    <section
+                        class="border-b border-gray-100 py-6 text-sm"
+                        aria-live="polite"
                     >
-                        {{ form.errors.alamat_jemput }}
-                    </p>
-                </div>
+                        <h3 class="mb-3 font-bold text-gray-800">
+                            Ongkos Kirim
+                        </h3>
 
-                <div>
-                    <label for="jadwal" class="laundry-label">
-                        Jadwal Penjemputan
-                        <span class="text-xs font-normal text-gray-400">
-                            (Opsional)
-                        </span>
-                    </label>
+                        <p
+                            v-if="tanpaOngkir"
+                            class="font-semibold text-green-700"
+                        >
+                            Tanpa ongkir (Rp0).
+                        </p>
 
-                    <input
-                        id="jadwal"
-                        v-model="form.jadwal_jemput"
-                        type="datetime-local"
-                        :min="waktuMinimal"
-                        class="laundry-input"
-                    />
+                        <p v-else-if="menghitung" class="text-gray-500">
+                            Menghitung jarak rute...
+                        </p>
 
-                    <p class="mt-1 text-xs text-gray-500">
-                        Jadwal dapat dikosongkan jika belum menentukan waktu
-                        penjemputan.
-                    </p>
+                        <p v-else-if="galatOngkir" class="text-red-600">
+                            {{ galatOngkir }}
+                        </p>
 
-                    <p
-                        v-if="form.errors.jadwal_jemput"
-                        class="mt-1 text-sm text-red-600"
-                    >
-                        {{ form.errors.jadwal_jemput }}
-                    </p>
-                </div>
+                        <div v-else-if="ongkir" class="space-y-2">
+                            <div
+                                v-if="ongkir.jarak_jemput_km !== null"
+                                class="flex justify-between gap-3"
+                            >
+                                <span class="text-gray-500">
+                                    Jemput ({{ ongkir.jarak_jemput_km }} km)
+                                </span>
 
-                <div>
-                    <label for="whatsapp" class="laundry-label">
-                        Nomor WhatsApp Aktif
-                        <span class="text-red-500">*</span>
-                    </label>
+                                <span>
+                                    {{ rupiah(ongkir.ongkir_jemput) }}
+                                </span>
+                            </div>
 
-                    <input
-                        id="whatsapp"
-                        v-model="form.no_whatsapp"
-                        type="tel"
-                        maxlength="20"
-                        required
-                        class="laundry-input"
-                        placeholder="Contoh: 081234567890"
-                    />
+                            <div
+                                v-if="ongkir.jarak_antar_km !== null"
+                                class="flex justify-between gap-3"
+                            >
+                                <span class="text-gray-500">
+                                    Antar ({{ ongkir.jarak_antar_km }} km)
+                                </span>
 
-                    <p class="mt-1 text-xs text-gray-500">
-                        Nomor ini digunakan admin untuk menghubungi Anda dan
-                        mengirimkan informasi tagihan laundry.
-                    </p>
+                                <span>
+                                    {{ rupiah(ongkir.ongkir_antar) }}
+                                </span>
+                            </div>
 
-                    <p
-                        v-if="form.errors.no_whatsapp"
-                        class="mt-1 text-sm text-red-600"
-                    >
-                        {{ form.errors.no_whatsapp }}
-                    </p>
-                </div>
-            </div>
+                            <div
+                                class="flex justify-between gap-3 border-t border-gray-100 pt-2 font-bold"
+                            >
+                                <span>
+                                    Total ongkir ({{
+                                        rupiah(ongkir.tarif_per_km)
+                                    }}/km)
+                                </span>
 
-            <!-- METODE PENGANTARAN -->
-            <div class="laundry-card space-y-5">
-                <div>
-                    <h2 class="font-semibold text-gray-800">
-                        3. Metode Pengantaran
-                    </h2>
-
-                    <p class="mt-1 text-sm text-gray-500">
-                        Tentukan bagaimana pakaian akan diterima setelah proses
-                        laundry selesai.
-                    </p>
-                </div>
-
-                <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                    <label
-                        class="flex cursor-pointer items-start gap-3 rounded-xl border p-4 transition"
-                        :class="
-                            form.metode_pengantaran === 'antar'
-                                ? 'border-blue-500 bg-blue-50'
-                                : 'border-gray-200 hover:border-blue-300'
-                        "
-                    >
-                        <input
-                            v-model="form.metode_pengantaran"
-                            type="radio"
-                            value="antar"
-                            class="mt-1 text-blue-600"
-                        />
-
-                        <div>
-                            <p class="font-semibold text-gray-800">
-                                Diantar ke Alamat
-                            </p>
-
-                            <p class="mt-1 text-xs leading-5 text-gray-500">
-                                Pakaian akan diantarkan ke alamat yang Anda
-                                masukkan.
-                            </p>
+                                <span class="text-blue-600">
+                                    {{ rupiah(ongkir.total_ongkir) }}
+                                </span>
+                            </div>
                         </div>
-                    </label>
 
-                    <label
-                        class="flex cursor-pointer items-start gap-3 rounded-xl border p-4 transition"
-                        :class="
-                            form.metode_pengantaran === 'ambil_sendiri'
-                                ? 'border-blue-500 bg-blue-50'
-                                : 'border-gray-200 hover:border-blue-300'
-                        "
+                        <p v-else class="text-gray-500">
+                            Belum ada titik di peta, jadi ongkir Rp0.
+                        </p>
+                    </section>
+
+                    <!-- TOMBOL -->
+                    <div
+                        class="flex flex-col-reverse justify-end gap-3 pt-6 sm:flex-row"
                     >
-                        <input
-                            v-model="form.metode_pengantaran"
-                            type="radio"
-                            value="ambil_sendiri"
-                            class="mt-1 text-blue-600"
-                        />
+                        <Link
+                            href="/pesanan"
+                            class="rounded-lg border border-gray-300 px-6 py-3 text-center text-sm font-semibold text-gray-600 transition hover:bg-gray-100"
+                        >
+                            Batal
+                        </Link>
 
-                        <div>
-                            <p class="font-semibold text-gray-800">
-                                Ambil Sendiri
-                            </p>
-
-                            <p class="mt-1 text-xs leading-5 text-gray-500">
-                                Anda mengambil pakaian langsung di tempat
-                                laundry setelah selesai.
-                            </p>
-                        </div>
-                    </label>
+                        <button
+                            type="submit"
+                            :disabled="
+                                form.processing ||
+                                menghitung ||
+                                services.length === 0
+                            "
+                            class="rounded-lg bg-blue-600 px-6 py-3 text-sm font-semibold text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
+                        >
+                            {{
+                                form.processing
+                                    ? "Menyimpan..."
+                                    : "Buat Pesanan"
+                            }}
+                        </button>
+                    </div>
                 </div>
-
-                <p
-                    v-if="form.errors.metode_pengantaran"
-                    class="text-sm text-red-600"
-                >
-                    {{ form.errors.metode_pengantaran }}
-                </p>
-
-                <!-- Alamat hanya muncul jika memilih antar -->
-                <div v-if="form.metode_pengantaran === 'antar'">
-                    <label for="alamat_pengantaran" class="laundry-label">
-                        Alamat Pengantaran
-                        <span class="text-red-500">*</span>
-                    </label>
-
-                    <textarea
-                        id="alamat_pengantaran"
-                        v-model="form.alamat_pengantaran"
-                        rows="4"
-                        maxlength="2000"
-                        required
-                        class="laundry-input"
-                        placeholder="Masukkan alamat lengkap tujuan pengantaran pakaian..."
-                    ></textarea>
-
-                    <p class="mt-1 text-xs text-gray-500">
-                        Alamat ini digunakan untuk mengantarkan pakaian setelah
-                        proses laundry selesai. Alamat ini berbeda dari alamat
-                        penjemputan.
-                    </p>
-
-                    <p
-                        v-if="form.errors.alamat_pengantaran"
-                        class="mt-1 text-sm text-red-600"
-                    >
-                        {{ form.errors.alamat_pengantaran }}
-                    </p>
-                </div>
-
-                <div
-                    v-else
-                    class="rounded-xl border border-blue-100 bg-blue-50 p-4"
-                >
-                    <p class="text-sm font-semibold text-blue-800">
-                        Pengambilan langsung di tempat laundry
-                    </p>
-
-                    <p class="mt-1 text-sm leading-5 text-blue-700">
-                        Setelah status pesanan menjadi selesai, admin akan
-                        memperbarui status menjadi sudah diambil ketika Anda
-                        telah mengambil pakaian.
-                    </p>
-                </div>
-            </div>
-
-            <!-- TOMBOL -->
-            <div class="flex flex-wrap gap-2">
-                <button
-                    type="button"
-                    @click="submit"
-                    :disabled="form.processing || !services.length"
-                    class="laundry-btn disabled:cursor-not-allowed disabled:opacity-50"
-                >
-                    {{
-                        form.processing ? "Mengirim Pesanan..." : "Buat Pesanan"
-                    }}
-                </button>
-
-                <Link href="/pesanan" class="laundry-btn-light"> Batal </Link>
-            </div>
+            </form>
         </div>
     </AppLayout>
 </template>

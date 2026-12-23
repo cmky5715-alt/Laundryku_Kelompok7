@@ -34,8 +34,8 @@ return new class extends Migration
                 ->restrictOnDelete();
 
             $table->string('kode_pesanan')->unique();
-            $table->text('alamat_jemput');
-            $table->dateTime('jadwal_jemput');
+            $table->text('alamat_jemput')->nullable();
+            $table->dateTime('jadwal_jemput')->nullable();
             $table->string('no_whatsapp', 20);
 
             // Diisi admin setelah pakaian dijemput

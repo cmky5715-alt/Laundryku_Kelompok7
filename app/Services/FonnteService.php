@@ -20,6 +20,8 @@ class FonnteService
             return false;
         }
 
+        $nomor = trim($nomor);
+
         if (!$nomor) {
             Log::warning('Fonnte: nomor WhatsApp penerima kosong.');
             return false;
@@ -54,17 +56,30 @@ class FonnteService
 
             return true;
         } catch (Throwable $e) {
-            Log::error('Terjadi kesalahan saat mengirim WhatsApp Fonnte.', [
-                'nomor' => $nomor,
-                'error' => $e->getMessage(),
-            ]);
+            Log::error(
+                'Terjadi kesalahan saat mengirim WhatsApp Fonnte.',
+                [
+                    'nomor' => $nomor,
+                    'error' => $e->getMessage(),
+                ]
+            );
 
             return false;
         }
     }
 
     /**
-     * Notifikasi setelah admin menyimpan berat dan total harga.
+     * Mengirim laporan harian ke WhatsApp admin.
+     */
+    public function notifikasiLaporanHarian(
+        string $nomor,
+        string $pesan
+    ): bool {
+        return $this->kirim($nomor, $pesan);
+    }
+
+    /**
+     * Notifikasi tagihan kepada pelanggan.
      */
     public function notifikasiTagihan($order): bool
     {
@@ -76,8 +91,12 @@ class FonnteService
             "Kode Pesanan: {$order->kode_pesanan}\n" .
             "Layanan: {$order->service->nama_layanan}\n" .
             "Berat: {$order->berat_kg} kg\n" .
-            "Harga per Kg: Rp" . number_format($order->harga_per_kg, 0, ',', '.') . "\n" .
-            "Total Tagihan: *Rp" . number_format($order->total_harga, 0, ',', '.') . "*\n\n" .
+            "Harga per Kg: Rp" .
+            number_format($order->harga_per_kg, 0, ',', '.') . "\n" .
+            "Ongkos Kirim: Rp" .
+            number_format((int) ($order->total_ongkir ?? 0), 0, ',', '.') . "\n" .
+            "Total Tagihan: *Rp" .
+            number_format($order->total_harga, 0, ',', '.') . "*\n\n" .
             "Silakan buka aplikasi LaundryKu untuk melakukan pembayaran.\n\n" .
             "Terima kasih telah menggunakan layanan LaundryKu.";
 
@@ -85,7 +104,7 @@ class FonnteService
     }
 
     /**
-     * Notifikasi ketika pesanan siap diantar.
+     * Notifikasi pesanan siap diantar kepada pelanggan.
      */
     public function notifikasiSiapDiantar($order): bool
     {
@@ -98,8 +117,9 @@ class FonnteService
             "Kode Pesanan: {$order->kode_pesanan}\n" .
             "Layanan: {$order->service->nama_layanan}\n" .
             "Berat: {$order->berat_kg} kg\n" .
-            "Total Harga: *Rp" . number_format($order->total_harga, 0, ',', '.') . "*\n\n" .
-            "Mohon pastikan Anda dapat menerima pesanan di alamat penjemputan yang telah didaftarkan.\n\n" .
+            "Total Harga: *Rp" .
+            number_format($order->total_harga, 0, ',', '.') . "\n\n" .
+            "Mohon pastikan Anda dapat menerima pesanan di alamat pengantaran yang telah didaftarkan.\n\n" .
             "Terima kasih telah menggunakan layanan LaundryKu.";
 
         return $this->kirim($order->no_whatsapp, $pesan);

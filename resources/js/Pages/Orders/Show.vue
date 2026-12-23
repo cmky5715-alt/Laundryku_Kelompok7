@@ -1,5 +1,6 @@
 <script setup>
 import { Head, Link } from "@inertiajs/vue3";
+import RincianOngkir from "@/Components/RincianOngkir.vue";
 import AppLayout from "@/Layouts/AppLayout.vue";
 import { rupiah, tanggalWaktu } from "@/format";
 
@@ -138,6 +139,8 @@ function paymentStatusClass(status) {
                     </div>
                 </div>
 
+                <RincianOngkir :order="order" />
+
                 <!-- INFORMASI PENGANTARAN -->
                 <div class="laundry-card">
                     <h2 class="mb-4 font-semibold text-gray-800">
@@ -262,6 +265,13 @@ function paymentStatusClass(status) {
                             </span>
                         </div>
 
+                        <div v-if="order.total_ongkir > 0" class="flex justify-between gap-3">
+                            <span class="text-gray-500">Ongkos Kirim</span>
+                            <span class="font-medium text-gray-800">
+                                {{ rupiah(order.total_ongkir) }}
+                            </span>
+                        </div>
+
                         <div class="border-t border-gray-100 pt-3">
                             <div class="flex justify-between gap-3">
                                 <span class="font-semibold text-gray-800">
@@ -282,8 +292,8 @@ function paymentStatusClass(status) {
                     <p
                         class="mt-4 rounded-lg bg-blue-50 p-3 text-xs leading-5 text-blue-700"
                     >
-                        Total harga ditentukan berdasarkan berat pakaian yang
-                        dimasukkan oleh admin setelah penjemputan.
+                        Total harga adalah biaya cuci (sesuai berat yang ditimbang
+                        admin) ditambah ongkos kirim.
                     </p>
                 </div>
 

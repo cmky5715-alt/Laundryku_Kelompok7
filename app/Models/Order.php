@@ -24,6 +24,16 @@ class Order extends Model
         'harga_per_kg',
         'total_harga',
         'status',
+        'jemput_latitude',
+        'jemput_longitude',
+        'antar_latitude',
+        'antar_longitude',
+        'jarak_jemput_km',
+        'jarak_antar_km',
+        'tarif_per_km',
+        'ongkir_jemput',
+        'ongkir_antar',
+        'total_ongkir',
     ];
 
     protected $appends = [
@@ -39,6 +49,16 @@ class Order extends Model
             'berat_kg' => 'decimal:2',
             'harga_per_kg' => 'integer',
             'total_harga' => 'integer',
+            'jemput_latitude' => 'float',
+            'jemput_longitude' => 'float',
+            'antar_latitude' => 'float',
+            'antar_longitude' => 'float',
+            'jarak_jemput_km' => 'float',
+            'jarak_antar_km' => 'float',
+            'tarif_per_km' => 'integer',
+            'ongkir_jemput' => 'integer',
+            'ongkir_antar' => 'integer',
+            'total_ongkir' => 'integer',
         ];
     }
 

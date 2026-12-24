@@ -16,7 +16,7 @@ class AdminSeeder extends Seeder
                 'name' => 'Administrator LaundryKu',
                 'password' => Hash::make('password123'),
                 'role' => 'admin',
-                'no_hp' => '081234567890',
+                'no_hp' => '089521111490',
                 'email_verified_at' => now(),
                 'updated_at' => now(),
                 'created_at' => now(),

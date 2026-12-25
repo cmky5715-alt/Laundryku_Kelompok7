@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Payment;
 use App\Models\PaymentHistory;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
@@ -258,5 +259,27 @@ class PaymentController extends Controller
             'success',
             'Pembayaran tunai berhasil dicatat dan dinyatakan lunas.'
         );
+    }
+
+    /**
+     * Menampilkan file bukti transfer dari riwayat pembayaran.
+     * Hanya admin atau pemilik pesanan yang boleh melihat.
+     */
+    public function lihatBukti(PaymentHistory $history)
+    {
+        $user = auth()->user();
+        $order = Payment::findOrFail($history->payment_id)->order;
+
+        abort_unless($user->role === 'admin' || $order->user_id === $user->id, 403);
+
+        $disk = Storage::disk('public');
+
+        abort_unless(
+            $history->bukti_pembayaran && $disk->exists($history->bukti_pembayaran),
+            404,
+            'File bukti transfer tidak ditemukan.'
+        );
+
+        return response()->file($disk->path($history->bukti_pembayaran));
     }
 }

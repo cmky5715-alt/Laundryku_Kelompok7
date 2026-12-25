@@ -265,7 +265,10 @@ function paymentStatusClass(status) {
                             </span>
                         </div>
 
-                        <div v-if="order.total_ongkir > 0" class="flex justify-between gap-3">
+                        <div
+                            v-if="order.total_ongkir > 0"
+                            class="flex justify-between gap-3"
+                        >
                             <span class="text-gray-500">Ongkos Kirim</span>
                             <span class="font-medium text-gray-800">
                                 {{ rupiah(order.total_ongkir) }}
@@ -292,8 +295,8 @@ function paymentStatusClass(status) {
                     <p
                         class="mt-4 rounded-lg bg-blue-50 p-3 text-xs leading-5 text-blue-700"
                     >
-                        Total harga adalah biaya cuci (sesuai berat yang ditimbang
-                        admin) ditambah ongkos kirim.
+                        Total harga adalah biaya cuci (sesuai berat yang
+                        ditimbang admin) ditambah ongkos kirim.
                     </p>
                 </div>
 
@@ -370,13 +373,13 @@ function paymentStatusClass(status) {
                                 </p>
 
                                 <a
-                                    :href="`/storage/${history.bukti_pembayaran}`"
+                                    :href="`/pembayaran/riwayat/${history.id}/bukti`"
                                     target="_blank"
                                     rel="noopener noreferrer"
                                     class="inline-block"
                                 >
                                     <img
-                                        :src="`/storage/${history.bukti_pembayaran}`"
+                                        :src="`/pembayaran/riwayat/${history.id}/bukti`"
                                         alt="Bukti pembayaran"
                                         class="max-h-48 w-full rounded-lg border border-gray-200 object-contain"
                                     />

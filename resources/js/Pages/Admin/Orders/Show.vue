@@ -91,6 +91,16 @@ const estimasiTotal = computed(() => {
 
 const payment = computed(() => props.order.payment ?? null);
 
+// Bukti transfer terbaru yang sesuai dengan status pembayaran saat ini.
+const buktiAktif = computed(() => {
+    const cocok = (payment.value?.histories ?? []).filter(
+        (h) => h.bukti_pembayaran && h.status === payment.value.status,
+    );
+    const terbaru = cocok[cocok.length - 1];
+
+    return terbaru ? `/pembayaran/riwayat/${terbaru.id}/bukti` : null;
+});
+
 function simpanBerat() {
     formBerat.put(`/admin/orders/${props.order.id}/weight`, {
         preserveScroll: true,
@@ -576,6 +586,26 @@ function paymentStatusClass(status) {
                         </div>
                     </div>
 
+                    <!-- BUKTI TRANSFER -->
+                    <div v-if="buktiAktif" class="mt-4">
+                        <p class="mb-2 text-sm font-semibold text-gray-800">
+                            Bukti Transfer
+                        </p>
+
+                        <a
+                            :href="buktiAktif"
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            title="Klik untuk memperbesar"
+                        >
+                            <img
+                                :src="buktiAktif"
+                                alt="Bukti transfer pelanggan"
+                                class="max-h-96 w-full rounded-lg border border-gray-200 bg-gray-50 object-contain"
+                            />
+                        </a>
+                    </div>
+
                     <!-- ALASAN PENOLAKAN -->
                     <div
                         v-if="
@@ -825,13 +855,13 @@ function paymentStatusClass(status) {
 
                             <div v-if="history.bukti_pembayaran" class="mt-3">
                                 <a
-                                    :href="`/storage/${history.bukti_pembayaran}`"
+                                    :href="`/pembayaran/riwayat/${history.id}/bukti`"
                                     target="_blank"
                                     rel="noopener noreferrer"
                                     class="inline-block"
                                 >
                                     <img
-                                        :src="`/storage/${history.bukti_pembayaran}`"
+                                        :src="`/pembayaran/riwayat/${history.id}/bukti`"
                                         alt="Bukti transfer pelanggan"
                                         class="max-h-48 rounded-lg border border-gray-200 object-contain"
                                     />

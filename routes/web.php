@@ -1,4 +1,3 @@
-
 <?php
 
 use App\Http\Controllers\DashboardController;
@@ -108,3 +107,8 @@ Route::middleware(['auth'])->group(function () {
 });
 
 require __DIR__.'/auth.php';
+
+// Bukti transfer pada riwayat pembayaran (admin dan pemilik pesanan).
+Route::get('/pembayaran/riwayat/{history}/bukti', [\App\Http\Controllers\PaymentController::class, 'lihatBukti'])
+    ->middleware('auth')
+    ->name('payments.histories.bukti');

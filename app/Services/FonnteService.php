@@ -8,9 +8,6 @@ use Throwable;
 
 class FonnteService
 {
-    /**
-     * Mengirim pesan WhatsApp melalui Fonnte.
-     */
     public function kirim(string $nomor, string $pesan): bool
     {
         $token = config('services.fonnte.token');
@@ -68,9 +65,6 @@ class FonnteService
         }
     }
 
-    /**
-     * Mengirim laporan harian ke WhatsApp admin.
-     */
     public function notifikasiLaporanHarian(
         string $nomor,
         string $pesan
@@ -78,49 +72,87 @@ class FonnteService
         return $this->kirim($nomor, $pesan);
     }
 
-    /**
-     * Notifikasi tagihan kepada pelanggan.
-     */
-    public function notifikasiTagihan($order): bool
+    public function notifikasiPesananSelesai($order): bool
     {
-        $nama = $order->user->name ?? 'Pelanggan';
+        $nama = $order->nama_pelanggan
+            ?: ($order->user->name ?? 'Pelanggan');
+
+        $berat = number_format(
+            (float) $order->berat_kg,
+            2,
+            ',',
+            '.'
+        );
+
+        $hargaPerKg = number_format(
+            (float) $order->harga_per_kg,
+            0,
+            ',',
+            '.'
+        );
+
+        $ongkir = number_format(
+            (float) ($order->total_ongkir ?? 0),
+            0,
+            ',',
+            '.'
+        );
+
+        $total = number_format(
+            (float) $order->total_harga,
+            0,
+            ',',
+            '.'
+        );
 
         $pesan =
-            "*LAUNDRYKU - TAGIHAN PESANAN*\n\n" .
-            "Halo {$nama}, pesanan laundry Anda sudah ditimbang.\n\n" .
+            "*LAUNDRYKU - PESANAN SELESAI*\n\n" .
+            "Halo {$nama},\n\n" .
+            "Pesanan laundry Anda sudah selesai diproses.\n\n" .
+            "*RINCIAN TAGIHAN*\n" .
             "Kode Pesanan: {$order->kode_pesanan}\n" .
             "Layanan: {$order->service->nama_layanan}\n" .
-            "Berat: {$order->berat_kg} kg\n" .
-            "Harga per Kg: Rp" .
-            number_format($order->harga_per_kg, 0, ',', '.') . "\n" .
-            "Ongkos Kirim: Rp" .
-            number_format((int) ($order->total_ongkir ?? 0), 0, ',', '.') . "\n" .
-            "Total Tagihan: *Rp" .
-            number_format($order->total_harga, 0, ',', '.') . "*\n\n" .
-            "Silakan buka aplikasi LaundryKu untuk melakukan pembayaran.\n\n" .
+            "Berat: {$berat} kg\n" .
+            "Harga per Kg: Rp{$hargaPerKg}\n" .
+            "Ongkos Kirim: Rp{$ongkir}\n" .
+            "--------------------------\n" .
+            "*TOTAL TAGIHAN: Rp{$total}*\n\n" .
+            "Silakan buka aplikasi LaundryKu untuk melakukan pembayaran jika belum lunas.\n\n" .
             "Terima kasih telah menggunakan layanan LaundryKu.";
 
         return $this->kirim($order->no_whatsapp, $pesan);
     }
 
-    /**
-     * Notifikasi pesanan siap diantar kepada pelanggan.
-     */
-    public function notifikasiSiapDiantar($order): bool
+    public function notifikasiSudahDiantar($order): bool
     {
-        $nama = $order->user->name ?? 'Pelanggan';
+        $nama = $order->nama_pelanggan
+            ?: ($order->user->name ?? 'Pelanggan');
+
+        $berat = number_format(
+            (float) $order->berat_kg,
+            2,
+            ',',
+            '.'
+        );
+
+        $total = number_format(
+            (float) $order->total_harga,
+            0,
+            ',',
+            '.'
+        );
 
         $pesan =
-            "*LAUNDRYKU - PESANAN SIAP DIANTAR*\n\n" .
-            "Halo {$nama}, kabar baik!\n\n" .
-            "Pesanan laundry Anda sudah selesai diproses dan sekarang siap diantar.\n\n" .
+            "*LAUNDRYKU - PESANAN SUDAH DIANTAR*\n\n" .
+            "Halo {$nama},\n\n" .
+            "Pesanan laundry Anda telah berhasil diantarkan dan diserahkan.\n\n" .
+            "*DETAIL PESANAN*\n" .
             "Kode Pesanan: {$order->kode_pesanan}\n" .
             "Layanan: {$order->service->nama_layanan}\n" .
-            "Berat: {$order->berat_kg} kg\n" .
-            "Total Harga: *Rp" .
-            number_format($order->total_harga, 0, ',', '.') . "\n\n" .
-            "Mohon pastikan Anda dapat menerima pesanan di alamat pengantaran yang telah didaftarkan.\n\n" .
-            "Terima kasih telah menggunakan layanan LaundryKu.";
+            "Berat: {$berat} kg\n" .
+            "Total Biaya: Rp{$total}\n\n" .
+            "Terima kasih telah menggunakan layanan LaundryKu.\n" .
+            "Kami tunggu pesanan Anda berikutnya.";
 
         return $this->kirim($order->no_whatsapp, $pesan);
     }

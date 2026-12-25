@@ -16,13 +16,12 @@ use Illuminate\Validation\ValidationException;
 
 class OrderController extends Controller
 {
-    // Daftar pesanan pelanggan.
     public function customerIndex()
     {
         $orders = Order::with([
-                'service',
-                'payment',
-            ])
+            'service',
+            'payment',
+        ])
             ->where('user_id', auth()->id())
             ->latest()
             ->paginate(10)
@@ -33,7 +32,6 @@ class OrderController extends Controller
         ]);
     }
 
-    // Form membuat pesanan pelanggan.
     public function create()
     {
         return inertia('Orders/Create', [
@@ -45,7 +43,6 @@ class OrderController extends Controller
         ]);
     }
 
-    // Menyimpan pesanan pelanggan.
     public function store(Request $request, OngkirService $ongkirService)
     {
         $data = $request->validate([
@@ -54,10 +51,30 @@ class OrderController extends Controller
                 'integer',
                 'exists:services,id',
             ],
-            'jemput_latitude' => ['nullable', 'required_with:jemput_longitude', 'numeric', 'between:-90,90'],
-            'jemput_longitude' => ['nullable', 'required_with:jemput_latitude', 'numeric', 'between:-180,180'],
-            'antar_latitude' => ['nullable', 'required_with:antar_longitude', 'numeric', 'between:-90,90'],
-            'antar_longitude' => ['nullable', 'required_with:antar_latitude', 'numeric', 'between:-180,180'],
+            'jemput_latitude' => [
+                'nullable',
+                'required_with:jemput_longitude',
+                'numeric',
+                'between:-90,90',
+            ],
+            'jemput_longitude' => [
+                'nullable',
+                'required_with:jemput_latitude',
+                'numeric',
+                'between:-180,180',
+            ],
+            'antar_latitude' => [
+                'nullable',
+                'required_with:antar_longitude',
+                'numeric',
+                'between:-90,90',
+            ],
+            'antar_longitude' => [
+                'nullable',
+                'required_with:antar_latitude',
+                'numeric',
+                'between:-180,180',
+            ],
             'alamat_jemput' => [
                 'nullable',
                 'string',
@@ -84,9 +101,8 @@ class OrderController extends Controller
                 'max:2000',
             ],
         ], [
-            'alamat_jemput.required_with' => 'Alamat penjemputan wajib diisi.',
             'jemput_latitude.required_with' => 'Pilih titik penjemputan pada peta.',
-            'antar_latitude.required_if' => 'Pilih titik pengantaran pada peta.',
+            'antar_latitude.required_with' => 'Pilih titik pengantaran pada peta.',
             'service_id.required' => 'Silakan pilih layanan laundry.',
             'service_id.integer' => 'Layanan yang dipilih tidak valid.',
             'service_id.exists' => 'Layanan laundry tidak ditemukan.',
@@ -99,11 +115,9 @@ class OrderController extends Controller
             'no_whatsapp.regex' => 'Nomor WhatsApp hanya boleh berisi angka dan tanda +.',
             'metode_pengantaran.required' => 'Silakan pilih metode pengantaran.',
             'metode_pengantaran.in' => 'Metode pengantaran tidak valid.',
-            'alamat_pengantaran.required_if' => 'Alamat pengantaran wajib diisi jika memilih layanan antar.',
             'alamat_pengantaran.max' => 'Alamat pengantaran maksimal 2000 karakter.',
         ]);
 
-        // Dihitung ulang di server; angka biaya dari browser tidak pernah dipakai.
         $ongkir = $ongkirService->hitung($data);
 
         DB::transaction(function () use ($data, $ongkir) {
@@ -111,7 +125,7 @@ class OrderController extends Controller
                 ->lockForUpdate()
                 ->find($data['service_id']);
 
-            if (! $service) {
+            if (!$service) {
                 throw ValidationException::withMessages([
                     'service_id' => 'Layanan tidak tersedia. Silakan pilih layanan lain.',
                 ]);
@@ -128,14 +142,14 @@ class OrderController extends Controller
                 ...$ongkir,
                 'jemput_latitude' => $data['jemput_latitude'] ?? null,
                 'jemput_longitude' => $data['jemput_longitude'] ?? null,
-                'antar_latitude' => $metodePengantaran === 'antar' ? ($data['antar_latitude'] ?? null) : null,
-                'antar_longitude' => $metodePengantaran === 'antar' ? ($data['antar_longitude'] ?? null) : null,
-                // Pesanan tetap terhubung dengan akun pelanggan.
+                'antar_latitude' => $metodePengantaran === 'antar'
+                    ? ($data['antar_latitude'] ?? null)
+                    : null,
+                'antar_longitude' => $metodePengantaran === 'antar'
+                    ? ($data['antar_longitude'] ?? null)
+                    : null,
                 'user_id' => auth()->id(),
-
-                // Nama otomatis diambil dari akun yang sedang login.
                 'nama_pelanggan' => auth()->user()->name,
-
                 'service_id' => $service->id,
                 'kode_pesanan' => $kode,
                 'alamat_jemput' => $data['alamat_jemput'] ?? null,
@@ -163,7 +177,6 @@ class OrderController extends Controller
             ->with('success', 'Pesanan laundry berhasil dibuat.');
     }
 
-    // Detail pesanan pelanggan.
     public function customerShow(Order $order)
     {
         abort_unless($order->user_id === auth()->id(), 403);
@@ -179,13 +192,6 @@ class OrderController extends Controller
         ]);
     }
 
-    /*
-    |--------------------------------------------------------------------------
-    | PESANAN DARI ADMIN
-    |--------------------------------------------------------------------------
-    */
-
-    // Menampilkan formulir tambah pesanan dari admin.
     public function adminCreate()
     {
         return inertia('Admin/Orders/Create', [
@@ -197,7 +203,6 @@ class OrderController extends Controller
         ]);
     }
 
-    // Menyimpan pesanan admin atas nama pelanggan.
     public function adminStore(Request $request, OngkirService $ongkirService)
     {
         $data = $request->validate([
@@ -211,10 +216,30 @@ class OrderController extends Controller
                 'integer',
                 'exists:services,id',
             ],
-            'jemput_latitude' => ['nullable', 'required_with:jemput_longitude', 'numeric', 'between:-90,90'],
-            'jemput_longitude' => ['nullable', 'required_with:jemput_latitude', 'numeric', 'between:-180,180'],
-            'antar_latitude' => ['nullable', 'required_with:antar_longitude', 'numeric', 'between:-90,90'],
-            'antar_longitude' => ['nullable', 'required_with:antar_latitude', 'numeric', 'between:-180,180'],
+            'jemput_latitude' => [
+                'nullable',
+                'required_with:jemput_longitude',
+                'numeric',
+                'between:-90,90',
+            ],
+            'jemput_longitude' => [
+                'nullable',
+                'required_with:jemput_latitude',
+                'numeric',
+                'between:-180,180',
+            ],
+            'antar_latitude' => [
+                'nullable',
+                'required_with:antar_longitude',
+                'numeric',
+                'between:-90,90',
+            ],
+            'antar_longitude' => [
+                'nullable',
+                'required_with:antar_latitude',
+                'numeric',
+                'between:-180,180',
+            ],
             'alamat_jemput' => [
                 'nullable',
                 'string',
@@ -241,7 +266,7 @@ class OrderController extends Controller
                 'max:2000',
             ],
         ], [
-            'antar_latitude.required_if' => 'Pilih titik pengantaran pada peta.',
+            'antar_latitude.required_with' => 'Pilih titik pengantaran pada peta.',
             'nama_pelanggan.required' => 'Nama pelanggan wajib diisi.',
             'nama_pelanggan.string' => 'Nama pelanggan harus berupa teks.',
             'nama_pelanggan.max' => 'Nama pelanggan maksimal 255 karakter.',
@@ -257,25 +282,22 @@ class OrderController extends Controller
             'no_whatsapp.regex' => 'Nomor WhatsApp hanya boleh berisi angka dan tanda +.',
             'metode_pengantaran.required' => 'Silakan pilih metode pengantaran.',
             'metode_pengantaran.in' => 'Metode pengantaran tidak valid.',
-            'alamat_pengantaran.required_if' => 'Alamat pengantaran wajib diisi jika memilih layanan antar.',
             'alamat_pengantaran.max' => 'Alamat pengantaran maksimal 2000 karakter.',
         ]);
 
         $ongkir = $ongkirService->hitung($data);
 
         $orderId = DB::transaction(function () use ($data, $ongkir) {
-            // Pastikan layanan masih tersedia.
             $service = Service::where('is_active', true)
                 ->lockForUpdate()
                 ->find($data['service_id']);
 
-            if (! $service) {
+            if (!$service) {
                 throw ValidationException::withMessages([
                     'service_id' => 'Layanan tidak tersedia. Silakan pilih layanan lain.',
                 ]);
             }
 
-            // Membuat kode pesanan unik.
             do {
                 $kode = 'LD-' . now()->format('ymd')
                     . '-' . strtoupper(Str::random(6));
@@ -287,14 +309,14 @@ class OrderController extends Controller
                 ...$ongkir,
                 'jemput_latitude' => $data['jemput_latitude'] ?? null,
                 'jemput_longitude' => $data['jemput_longitude'] ?? null,
-                'antar_latitude' => $metodePengantaran === 'antar' ? ($data['antar_latitude'] ?? null) : null,
-                'antar_longitude' => $metodePengantaran === 'antar' ? ($data['antar_longitude'] ?? null) : null,
-                // Admin membuat pesanan untuk pelanggan tanpa akun.
+                'antar_latitude' => $metodePengantaran === 'antar'
+                    ? ($data['antar_latitude'] ?? null)
+                    : null,
+                'antar_longitude' => $metodePengantaran === 'antar'
+                    ? ($data['antar_longitude'] ?? null)
+                    : null,
                 'user_id' => null,
-
-                // Nama pelanggan dimasukkan langsung oleh admin.
                 'nama_pelanggan' => trim($data['nama_pelanggan']),
-
                 'service_id' => $service->id,
                 'kode_pesanan' => $kode,
                 'alamat_jemput' => $data['alamat_jemput'] ?? null,
@@ -310,7 +332,6 @@ class OrderController extends Controller
                 'status' => 'menunggu_penjemputan',
             ]);
 
-            // Mencatat riwayat awal pesanan.
             OrderStatusHistory::create([
                 'order_id' => $order->id,
                 'status' => 'menunggu_penjemputan',
@@ -325,16 +346,15 @@ class OrderController extends Controller
             ->with('success', 'Pesanan pelanggan berhasil ditambahkan.');
     }
 
-    // Daftar seluruh pesanan admin.
     public function adminIndex(Request $request)
     {
         $search = trim((string) $request->query('q', ''));
 
         $orders = Order::with([
-                'user',
-                'service',
-                'payment',
-            ])
+            'user',
+            'service',
+            'payment',
+        ])
             ->when($search !== '', function ($query) use ($search) {
                 $query->where(function ($sub) use ($search) {
                     $sub->where('kode_pesanan', 'like', "%{$search}%")
@@ -357,7 +377,6 @@ class OrderController extends Controller
         ]);
     }
 
-    // Detail pesanan admin.
     public function adminShow(Order $order)
     {
         $order->load([
@@ -372,16 +391,9 @@ class OrderController extends Controller
         ]);
     }
 
-    /*
-    |--------------------------------------------------------------------------
-    | PENIMBANGAN DAN NOTIFIKASI TAGIHAN
-    |--------------------------------------------------------------------------
-    */
-
     public function updateWeight(
         Request $request,
-        Order $order,
-        FonnteService $fonnte
+        Order $order
     ) {
         $data = $request->validate([
             'berat_kg' => [
@@ -397,11 +409,11 @@ class OrderController extends Controller
             'berat_kg.max' => 'Berat pakaian maksimal 1000 kg.',
         ]);
 
-        $orderId = DB::transaction(function () use ($order, $data) {
+        DB::transaction(function () use ($order, $data) {
             $lockedOrder = Order::lockForUpdate()
                 ->findOrFail($order->id);
 
-            if (! in_array($lockedOrder->status, [
+            if (!in_array($lockedOrder->status, [
                 'menunggu_penjemputan',
                 'sedang_diproses',
             ])) {
@@ -431,7 +443,7 @@ class OrderController extends Controller
 
             $total = (int) round(
                 $berat * $lockedOrder->harga_per_kg
-            ) + (int) $lockedOrder->total_ongkir; // biaya cuci + ongkir
+            ) + (int) $lockedOrder->total_ongkir;
 
             $statusBaru = 'sedang_diproses';
 
@@ -441,7 +453,7 @@ class OrderController extends Controller
                 'status' => $statusBaru,
             ]);
 
-            if (! $payment) {
+            if (!$payment) {
                 $kodePembayaran = 'PAY-' . now()->format('ymd')
                     . '-' . strtoupper(Str::random(6));
 
@@ -463,35 +475,13 @@ class OrderController extends Controller
                     ? 'Berat pakaian dan total harga diperbarui oleh admin.'
                     : 'Pakaian telah ditimbang dan mulai diproses.',
             ]);
-
-            return $lockedOrder->id;
         });
 
-        $pesanan = Order::with([
-            'user',
-            'service',
-        ])->findOrFail($orderId);
-
-        $terkirim = $fonnte->notifikasiTagihan($pesanan);
-
-        if ($terkirim) {
-            return back()->with(
-                'success',
-                'Berat dan total harga berhasil disimpan. Notifikasi tagihan berhasil dikirim ke WhatsApp pelanggan.'
-            );
-        }
-
         return back()->with(
-            'warning',
-            'Berat dan total harga berhasil disimpan, tetapi notifikasi WhatsApp gagal dikirim. Periksa konfigurasi Fonnte dan log Laravel.'
+            'success',
+            'Berat dan total harga berhasil disimpan.'
         );
     }
-
-    /*
-    |--------------------------------------------------------------------------
-    | PERUBAHAN STATUS DAN NOTIFIKASI
-    |--------------------------------------------------------------------------
-    */
 
     public function updateStatus(
         Request $request,
@@ -524,10 +514,16 @@ class OrderController extends Controller
                 'sedang_diproses' => 'selesai',
             ];
 
-            if ($lockedOrder->metode_pengantaran === 'ambil_sendiri') {
-                $alur['selesai'] = 'sudah_diambil';
-            } else {
-                $alur['selesai'] = 'siap_diantar';
+            if ($lockedOrder->status === 'selesai') {
+                $alur['selesai'] = $lockedOrder->metode_pengantaran === 'antar'
+                    ? 'siap_diantar'
+                    : 'sudah_diambil';
+            }
+
+            if (
+                $lockedOrder->metode_pengantaran === 'antar'
+                && $lockedOrder->status === 'siap_diantar'
+            ) {
                 $alur['siap_diantar'] = 'sudah_diantar';
             }
 
@@ -539,7 +535,7 @@ class OrderController extends Controller
                 ]);
             }
 
-            if (! $lockedOrder->berat_kg || ! $lockedOrder->total_harga) {
+            if (!$lockedOrder->berat_kg || !$lockedOrder->total_harga) {
                 throw ValidationException::withMessages([
                     'status' => 'Masukkan berat pakaian terlebih dahulu.',
                 ]);
@@ -568,24 +564,38 @@ class OrderController extends Controller
             ]);
         });
 
-        if ($data['status'] === 'siap_diantar') {
-            $pesanan = Order::with([
-                'user',
-                'service',
-            ])->findOrFail($order->id);
+        $pesanan = Order::with(['user', 'service'])
+            ->findOrFail($order->id);
 
-            $terkirim = $fonnte->notifikasiSiapDiantar($pesanan);
+        if ($data['status'] === 'selesai') {
+            $terkirim = $fonnte->notifikasiPesananSelesai($pesanan);
 
             if ($terkirim) {
                 return back()->with(
                     'success',
-                    'Status berhasil diperbarui. Notifikasi pesanan siap diantar berhasil dikirim ke WhatsApp pelanggan.'
+                    'Pesanan selesai. Rincian tagihan berhasil dikirim ke WhatsApp pelanggan.'
                 );
             }
 
             return back()->with(
                 'warning',
-                'Status berhasil diperbarui, tetapi notifikasi WhatsApp gagal dikirim. Periksa konfigurasi Fonnte dan log Laravel.'
+                'Pesanan selesai, tetapi notifikasi tagihan gagal dikirim. Periksa konfigurasi Fonnte dan log Laravel.'
+            );
+        }
+
+        if ($data['status'] === 'sudah_diantar') {
+            $terkirim = $fonnte->notifikasiSudahDiantar($pesanan);
+
+            if ($terkirim) {
+                return back()->with(
+                    'success',
+                    'Pesanan sudah diantar. Notifikasi WhatsApp berhasil dikirim.'
+                );
+            }
+
+            return back()->with(
+                'warning',
+                'Pesanan sudah diantar, tetapi notifikasi WhatsApp gagal dikirim. Periksa konfigurasi Fonnte dan log Laravel.'
             );
         }
 
